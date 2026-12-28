@@ -72,6 +72,7 @@ nav button[aria-current]{background:var(--tint);color:var(--navy)}
 nav button[aria-current] svg{stroke-width:2.3}
 
 /* chia tiền */
+.seg{display:flex;gap:6px;margin-bottom:10px}.seg button{flex:1;min-height:44px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-weight:600;color:var(--navy)}.seg button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
 .week{display:flex;align-items:center;gap:8px;margin-bottom:16px}
 .week select{margin:0;flex:1;min-width:0;border:0;box-shadow:var(--lift);border-radius:10px;min-height:46px;padding:0 14px;font-weight:600}
 .week button{background:#fff;box-shadow:var(--lift)}
@@ -236,7 +237,7 @@ const EN = {
 'Kết nối sheet thật':'Connect the real sheet','Đã nối với sheet':'Connected to the sheet',
 'Link phải bắt đầu bằng https://script.google.com và kết thúc bằng /exec.':'The link must start with https://script.google.com and end with /exec.',
 'Cả nhóm thực nhận':'Whole team receives','Mỗi người nhận':'Each person','Quỹ giấy in':'Paper fund','Để vào quỹ tuần này':'Added to the fund this week','Quỹ đang có':'Fund balance',
-'Tiền tuần này đi đâu':'Where this week\'s money goes','Dolly nhận từ khách':'Dolly receives from clients','Trừ tiền giấy, vào quỹ':'Minus paper cost, into the fund','Trừ chi phí chạy job':'Minus job costs',
+'Tiền tuần này đi đâu':'Where this week\'s money goes','Để vào quỹ tháng này':'Added to the fund this month','Tiền tháng này đi đâu':'Where this month\'s money goes','Theo tuần':'By week','Theo tháng':'By month','Tuần trước':'Previous week','Tuần sau':'Next week','Tháng trước':'Previous month','Tháng sau':'Next month','Chọn tháng':'Choose month','Dolly nhận từ khách':'Dolly receives from clients','Trừ tiền giấy, vào quỹ':'Minus paper cost, into the fund','Trừ chi phí chạy job':'Minus job costs',
 'Lãi các job':'Job profit','Trừ thưởng người đi job':'Minus lead bonuses','Trừ đồ mua thêm, lương ngoài job':'Minus extra purchases, wages outside jobs','Còn lại để chia':'Left to split',
 'Tuần trước':'Previous week','Tuần sau':'Next week','Chọn tuần':'Choose week','lãi':'profit','Cần kiểm tra':'Please check',
 'Đang mất mạng. Chưa lưu được gì cho tới khi có mạng lại.':'You are offline. Nothing can be saved until the connection is back.',
@@ -496,7 +497,7 @@ const d2 = iso => iso.slice(8) + '/' + iso.slice(5,7);
 const today = () => { const d = new Date(); return toIso(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
 
 let conn = { url: store.get('dolly.url') || '', pin: store.get('dolly.pin') || '' };
-let D = null, tab = 'chia', wk = null, err = '', busy = false, lastLoad = 0;
+let D = null, tab = 'chia', wk = null, mode = 'tuan', mo = null, err = '', busy = false, lastLoad = 0;
 const live = () => !!conn.url;
 
 async function call(body, c = conn){
@@ -575,22 +576,33 @@ function pickWeek(){
   let last = -1; D.weeks.forEach((w,k) => { if (w.nhan || w.mua || w.lai) last = k; });
   return wk = (i >= 0 && (D.weeks[i].nhan || D.weeks[i].mua || D.weeks[i].lai)) ? i : last >= 0 ? last : Math.max(i, 0);
 }
+function months(){
+  const m = new Map();
+  D.weeks.forEach(w => { const k = w.tu.slice(0,7); if (!m.has(k)) m.set(k, {k, tu:w.tu, nhan:0,giay:0,chiPhi:0,lai:0,tAn:0,tQuy:0,tKH:0,mua:0,chia:0,an:0,quy:0,kh:0}); const o = m.get(k); ['nhan','giay','chiPhi','lai','tAn','tQuy','tKH','mua','chia','an','quy','kh'].forEach(f => o[f] += w[f]); });
+  return [...m.values()];
+}
+function pickMonth(M){
+  if (mo != null && M.some(x => x.k === mo)) return mo;
+  const w = D.weeks[pickWeek()]; return mo = w.tu.slice(0,7);
+}
 function viewSplit(){
-  const i = pickWeek(), w = D.weeks[i], end = x => toIso(toMs(x.tu) + 6*DAY);
-  const label = x => `${d2(x.tu)} – ${d2(end(x))}/${end(x).slice(0,4)}`;
+  const isM = mode === 'thang', M = isM ? months() : null;
+  const i = isM ? M.findIndex(x => x.k === pickMonth(M)) : pickWeek(), w = isM ? M[i] : D.weeks[i], end = x => toIso(toMs(x.tu) + 6*DAY);
+  const label = x => isM ? `Tháng ${+x.k.slice(5)}/${x.k.slice(0,4)}` : `${d2(x.tu)} – ${d2(end(x))}/${end(x).slice(0,4)}`;
+  const list = isM ? M : D.weeks, per = isM ? 'tháng' : 'tuần', Per = isM ? 'Tháng' : 'Tuần';
   const cp = D.cfg.cp, pc = n => Math.round(n*100) + '%';
   const f = (cls, name, tien, thuong, share) => `<div class="frame ${cls}"><b><i></i>${name} thực nhận</b><span class="big num">${vnd(tien)}</span><small>${thuong ? `Cổ phần ${pc(share)}, thêm ${vnd(thuong)} thưởng đi job` : `Cổ phần ${pc(share)}`}</small></div>`;
   const part = (cls, tien) => tien > 0 ? `<i class="${cls}" style="flex:${tien}"></i>` : '';
   const row = (a, b, cls='') => `<div class="${cls}"><dt>${a}</dt><dd class="num">${b}</dd></div>`;
-  return `<button class="primary go" data-newjob>Nhập job mới</button><div class="week"><button data-wk="-1" aria-label="Tuần trước" ${i ? '' : 'disabled'}>‹</button>
-    <select id="wkSel" aria-label="Chọn tuần">${D.weeks.map((x,k) => `<option value="${k}" ${k===i?'selected':''}>${label(x)}${x.nhan||x.mua ? ' ●' : ''}</option>`).join('')}</select>
-    <button data-wk="1" aria-label="Tuần sau" ${i < D.weeks.length-1 ? '' : 'disabled'}>›</button></div>
+  return `<button class="primary go" data-newjob>Nhập job mới</button><div class="seg" role="tablist" aria-label="Xem theo"><button data-mode="tuan" aria-pressed="${!isM}">Theo tuần</button><button data-mode="thang" aria-pressed="${isM}">Theo tháng</button></div><div class="week"><button data-wk="-1" aria-label="${Per} trước" ${i ? '' : 'disabled'}>‹</button>
+    <select id="wkSel" aria-label="Chọn ${per}">${list.map((x,k) => `<option value="${k}" ${k===i?'selected':''}>${label(x)}${x.nhan||x.mua ? ' ●' : ''}</option>`).join('')}</select>
+    <button data-wk="1" aria-label="${Per} sau" ${i < list.length-1 ? '' : 'disabled'}>›</button></div>
   <div class="split"><section class="strip" aria-label="Mỗi người nhận">
     <p class="total">Cả nhóm thực nhận<b class="num">${vnd(w.an+w.quy+w.kh)}</b></p><div class="share" aria-hidden="true">${part('an',w.an)}${part('quy',w.quy)}${part('kh',w.kh)}</div>
     ${f('an','An',w.an,w.tAn,cp.an)}${f('quy','Quý',w.quy,w.tQuy,cp.quy)}${f('kh','Khánh & Hằng',w.kh,w.tKH,cp.kh)}</section>
   <section><h2>Quỹ giấy in</h2><dl class="flow">
-    ${row('Để vào quỹ tuần này', vnd(w.giay))}${row('Quỹ đang có', vnd(paperFund(D)), 'sum')}</dl>
-  <h2>Tiền tuần này đi đâu</h2><dl class="flow">
+    ${row(`Để vào quỹ ${per} này`, vnd(w.giay))}${row('Quỹ đang có', vnd(paperFund(D)), 'sum')}</dl>
+  <h2>Tiền ${per} này đi đâu</h2><dl class="flow">
     ${row('Dolly nhận từ khách', vnd(w.nhan))}${row('Trừ tiền giấy, vào quỹ', vnd(-w.giay))}${row('Trừ chi phí chạy job', vnd(-w.chiPhi))}
     ${row('Lãi các job', vnd(w.lai), 'sum')}${row('Trừ thưởng người đi job', vnd(-(w.tAn+w.tQuy+w.tKH)))}${row('Trừ đồ mua thêm, lương ngoài job', vnd(-w.mua))}
     ${row('Còn lại để chia', vnd(w.chia), 'sum')}</dl></section></div>`;
@@ -854,7 +866,8 @@ function openConn(){ const f = $('#conn form').elements; f.url.value = conn.url;
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
   if (s.tab){ tab = s.tab; render(); scrollTo(0,0); }
-  else if (s.wk){ wk = pickWeek() + +s.wk; render(); }
+  else if (s.mode){ mode = s.mode; render(); }
+  else if (s.wk){ if (mode === 'thang'){ const M = months(), k = M.findIndex(x => x.k === pickMonth(M)) + +s.wk; if (M[k]) mo = M[k].k; } else wk = pickWeek() + +s.wk; render(); }
   else if ('conn' in s || b.id === 'bConn') openConn();
   else if (b.id === 'bReload') reload();
   else if ('newjob' in s) openJob(undefined, 0, s.newjob); else if (s.job) openJob(+s.job);
@@ -879,7 +892,7 @@ document.addEventListener('click', e => {
   else if (s.rm){ cur.staff.splice(+s.rm,1); drawStaff(); preview(); }
   else if ('no' in s && b.closest('#conn')) $('#conn').close();
 });
-$('#view').addEventListener('change', e => { if (e.target.id === 'wkSel'){ wk = +e.target.value; render(); } });
+$('#view').addEventListener('change', e => { if (e.target.id === 'wkSel'){ if (mode === 'thang') mo = months()[+e.target.value].k; else wk = +e.target.value; render(); } });
 $('#sheet').addEventListener('input', e => {
   const t = e.target; formErr('');
   if ('money' in t.dataset){ const n = parse(t.value); t.value = money(n); }
