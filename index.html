@@ -316,7 +316,7 @@ const PAT = [
  [/^Và (\d+) chỗ khác$/, (m) => `And ${m[1]} more`],
  [/^(MEMOBOX|Khách lẻ)(?:, chưa tính vào tiền chia|, còn (.+) chưa thanh toán)?$/, (m) => (m[1] === 'MEMOBOX' ? 'MEMOBOX' : 'Direct client') + (m[0].includes('chưa tính') ? ', not counted in the split yet' : m[2] ? `, ${m[2]} unpaid` : '')],
  [/^(CN|Th [2-7]|Thứ [2-7]), (\d\d\/\d\d)$/, (m) => `${day(m[1])}, ${m[2]}`],
- [/^(CN|Th [2-7]), (.*)$/, (m) => `${day(m[1])}, ${m[2].replace(/ đến /g,' to ').replace(/^chưa có giờ/,'no time yet').replace(/, nghỉ /,', break ')}`],
+ [/^(CN|Th [2-7]), (.*)$/, (m) => `${day(m[1])}, ${m[2].replace(/ đến /g,' to ').replace(/^chưa có giờ/,'no time yet').replace(/, nghỉ /,', break ').replace(/\(ca ([\d,]+) tiếng\)/,'($1 h shift)')}`],
  [/^Phông: (.*)$/, (m) => `Backdrop: ${EN[m[1]] ?? (m[1] === 'chưa có' ? 'none' : m[1])}`],
  [/^(\d)\/3 người$/, (m) => `${m[1]}/3 people`],
  [/^Ngày (\d+), (\d+) ca$/, (m) => `Day ${m[1]}, ${m[2]} shift${m[2] === '1' ? '' : 's'}`],
@@ -406,7 +406,9 @@ const toMs = iso => { const [y,m,d] = iso.split('-').map(Number); return Date.UT
 const toIso = ms => new Date(ms).toISOString().slice(0,10);
 const cancelled = j => j.trangThai === 'Hủy job' || j.trangThai === 'Đã hủy';
 // Khách lẻ chỉ vào tiền chia khi đã cọc trở lên. Job MEMOBOX tính ngay khi nhận.
-const pending = j => j.type === 'le' && ['', 'Đang tư vấn', 'Chờ xác nhận'].includes(j.trangThai || '');
+const caH = l => { const m = t => t ? +t.slice(0,2)*60 + +t.slice(3) : null, a = m(l && l.bd), b = m(l && l.kt); if (a == null || b == null) return ''; const h = Math.round(((b - a + 1440) % 1440) / 6) / 10; return h ? String(h).replace('.', ',') + ' tiếng' : ''; };
+const DEAL = ['Đang tư vấn', 'Chờ xác nhận'], LOCKDEL = ['Đã hoàn thành', 'Đã đối soát', 'Hủy job', 'Đã hủy'];
+const pending = j => j.type === 'le' ? ['', ...DEAL].includes(j.trangThai || '') : DEAL.includes(j.trangThai);
 const counted = j => !cancelled(j) && !pending(j);
 function listPrice(j, cfg){
   const g = cfg.goi.find(x => x.ten === j.goi);
@@ -437,7 +439,7 @@ function calcJob(j, cfg, nv){
 const OWNERS = ['an','quý','khánh','hằng'];
 const lower = x => String(x||'').trim().toLowerCase();
 function autoPay(j, D, oldTen){
-  const l = j.lich || {}, seen = [], out = [], had = D.staff.filter(s => s.job === (oldTen ?? j.ten));
+  const l = pending(j) ? {} : j.lich || {}, seen = [], out = [], had = D.staff.filter(s => s.job === (oldTen ?? j.ten));
   const m = t => +t.slice(0,2)*60 + +t.slice(3);
   const gio = l.bd && l.kt ? Math.round(((m(l.kt) - m(l.bd) + 1440) % 1440) / 60 * 100) / 100 : 0;
   ['may','ns2','ns3'].forEach(k => {
@@ -485,7 +487,7 @@ function demo(){
     nv:[{ten:'Danh',luong:100000},{ten:'Thành',luong:100000}],
     lists:{ ttLe:['Đang tư vấn','Chờ xác nhận','Đã đặt cọc','Đã hoàn thành','Đã hủy'], nguon:['Fanpage Dolly Box','Khách giới thiệu','Khách cũ','TikTok / Zalo','Khác'],
       loai:['Nhân sự','Giấy in / mực','Sổ scrapbook / quà tặng','Vận chuyển / xăng xe','Phụ kiện / đạo cụ','Sửa chữa thiết bị','Phần mềm','Điện / internet','Khác'],
-      hinhThuc:['Chuyển khoản','Tiền mặt','Ví điện tử'], backdrop:['Trắng','Be','Đỏ','Hồng','Xanh lá'], ttPass:['Đã nhận job','Đã hoàn thành','Đã đối soát','Hủy job'] },
+      hinhThuc:['Chuyển khoản','Tiền mặt','Ví điện tử'], backdrop:['Trắng','Be','Đỏ','Hồng','Xanh lá'], ttPass:['Đang tư vấn','Chờ xác nhận','Đã nhận job','Đã hoàn thành','Đã đối soát','Hủy job'] },
     jobs:[{type:'pass',row:5,ngay:'2026-12-20',ten:'Mẫu: Tiệc cưới Lan & Minh',diaDiem:'Q.7',goi:'Gói 3 giờ',gioPS:1,giam:0,cachTinh:'',pct:.2,giaDT:null,aiThu:'MEMOBOX thu',daTT:0,trangThai:'Đã hoàn thành',anh:200,diChuyen:150000,hhKhac:0,anUong:200000,khac:0,ghiChu:'',aiDi:'An',lich:{bd:'17:00',kt:'21:00',nghiTu:'18:30',nghiDen:'19:00',phong:'Đỏ nhúm',so:'Có sổ',may:'An',ns2:'',ns3:'',note:''}}],
     buys:[], staff:[{row:5,ngay:'2026-12-20',ten:'Nhân viên A',job:'Mẫu: Tiệc cưới Lan & Minh',tien:400000,trangThai:'Đã trả'},{row:6,ngay:'2026-12-20',ten:'Nhân viên B',job:'Mẫu: Tiệc cưới Lan & Minh',tien:400000,trangThai:'Chưa trả'}]
   });
@@ -660,7 +662,7 @@ function viewLich(){
     + calendar(mon, all.map(([j]) => ({ ngay:j.ngay, bd:j.lich?.bd || '', cls: SLOTS.some(([k]) => !j.lich?.[k]) ? 'need' : 'full' })), sel, t, '<span><em class="need"></em>Còn thiếu người</span><span><em class="full"></em>Đủ người</span>')
     + `<div class="head"><h2 id="listTop">${sel ? `${THU(sel)}, ${d2(sel)}` : `Các ca tháng ${+mon.slice(5)}`}</h2>${sel ? '<button class="plain" data-allmonth>Xem cả tháng</button>' : ''}</div>` + (js.length ? `<ul class="list">${js.map(([j,i]) => {
     const l = j.lich || {}, n = SLOTS.filter(([k]) => l[k]).length;
-    return `<li><button data-lich="${i}">${dayCell(j.ngay)}<span><span class="t">${esc(j.ten)}</span><span class="s">${THU(j.ngay)}, ${l.bd ? esc(l.bd) + (l.kt ? ' đến ' + esc(l.kt) : '') : 'chưa có giờ'}${l.nghiTu ? `, nghỉ ${esc(l.nghiTu)}${l.nghiDen ? ' đến ' + esc(l.nghiDen) : ''}` : ''}</span><span class="s">Phông: ${esc(l.phong || 'chưa có')}</span><span class="s">${esc(SLOTS.map(([k]) => l[k]).filter(Boolean).join(', ')) || 'Chưa có ai đăng ký'}</span></span><span class="m"><span class="pips" aria-hidden="true">${SLOTS.map(([k]) => `<i class="${l[k] ? 'on' : ''}"></i>`).join('')}</span><small>${n}/3 người</small></span></button></li>`; }).join('')}</ul>`
+    return `<li><button data-lich="${i}">${dayCell(j.ngay)}<span><span class="t">${esc(j.ten)}</span><span class="s">${THU(j.ngay)}, ${l.bd ? esc(l.bd) + (l.kt ? ' đến ' + esc(l.kt) + (caH(l) ? ' (ca ' + caH(l) + ')' : '') : '') : 'chưa có giờ'}${l.nghiTu ? `, nghỉ ${esc(l.nghiTu)}${l.nghiDen ? ' đến ' + esc(l.nghiDen) : ''}` : ''}</span><span class="s">Phông: ${esc(l.phong || 'chưa có')}</span><span class="s">${esc(SLOTS.map(([k]) => l[k]).filter(Boolean).join(', ')) || 'Chưa có ai đăng ký'}</span></span><span class="m"><span class="pips" aria-hidden="true">${SLOTS.map(([k]) => `<i class="${l[k] ? 'on' : ''}"></i>`).join('')}</span><small>${n}/3 người</small></span></button></li>`; }).join('')}</ul>`
     : `<p class="empty">${sel ? 'Ngày này chưa có job.' : 'Tháng này chưa có job nào đã chốt.'}</p>`) + (sel ? `<button class="primary go" style="margin-top:14px" data-newjob="${sel}">Nhập job ngày ${d2(sel)}</button>` : '');
 }
 function openShare(){
@@ -703,12 +705,12 @@ function drawJob(){
   const j = cur.j, l = j.lich || {}, isNew = cur.i == null, L = D.lists, pass = j.type === 'pass';
   const price = isNew && !cur.touched ? listPrice(j, D.cfg) : listPrice(j, D.cfg) - (j.giam || 0);
   shell(isNew ? 'Thêm job' : 'Sửa job', `
-  ${isNew ? '' : LOCKNOTE}
+  ${isNew ? '' : pending(j) ? DEALNOTE : LOCKNOTE}${!isNew && LOCKDEL.includes(j.trangThai) ? '<p class="hint lock">Job đã chốt nên không xóa được trên app. Job bị hủy thì đổi trạng thái thành Hủy job. Muốn xóa hẳn thì xóa trên sheet.</p>' : ''}
   ${isNew ? `<div class="seg" role="radiogroup" aria-label="Loại job"><label><input type="radio" name="type" value="pass" ${pass?'checked':''}><span>MEMOBOX chuyển</span></label><label><input type="radio" name="type" value="le" ${pass?'':'checked'}><span>Khách lẻ</span></label></div>` : ''}
   <fieldset><legend>Khách</legend><div class="g">
     ${F('Tên khách hoặc tên tiệc','ten',j.ten||'','','w')}${F('Ngày','ngay',j.ngay,'type="date"')}${F('Địa điểm','diaDiem',j.diaDiem||'')}
     ${pass ? '' : F('Số điện thoại','sdt',j.sdt||'','type="tel"') + S('Nguồn khách','nguon',L.nguon,j.nguon,'Chưa chọn')}
-    ${S('Trạng thái','trangThai',pass?L.ttPass:L.ttLe,j.trangThai || (pass?'Đã nhận job':''),pass?null:'Chọn trạng thái')}</div>${isNew ? '<p class="hint">Chi phí và nhân viên thuê điền sau khi job xong. Lúc đó mở job, đổi trạng thái thành Đã hoàn thành.</p>' : DONE.includes(j.trangThai) ? '' : '<p class="hint">Job xong thì đổi trạng thái thành Đã hoàn thành để điền chi phí.</p>'}</fieldset>
+    ${S('Trạng thái','trangThai',pass?L.ttPass:L.ttLe,j.trangThai || (pass?'Đã nhận job':''),pass?null:'Chọn trạng thái')}</div>${isNew ? '<p class="hint">Khách mới hỏi thì chọn Đang tư vấn, chỉ cần tên và ngày, các mục sau điền sau cũng được. Chi phí và nhân viên thuê điền khi job xong.</p>' : DONE.includes(j.trangThai) ? '' : '<p class="hint">Job xong thì đổi trạng thái thành Đã hoàn thành để điền chi phí.</p>'}</fieldset>
   <fieldset><legend>Lịch làm</legend><p class="hint" style="margin:0 0 12px">Nhân viên xem được phần này. Chưa biết thì để trống, điền sau cũng được.</p><div class="g">
     ${F('Bắt đầu','l_bd',l.bd||'','type="time"')}${F('Kết thúc','l_kt',l.kt||'','type="time"')}${F('Nghỉ làm lễ từ','l_nghiTu',l.nghiTu||'','type="time"')}${F('Nghỉ đến','l_nghiDen',l.nghiDen||'','type="time"')}
     ${F('Phông','l_phong',l.phong||j.backdrop||'','list="dlPhong" placeholder="Đỏ nhúm"')}<datalist id="dlPhong">${[...new Set(['Đỏ nhúm','Đỏ trơn','Hồng nhúm','Hồng trơn','Kem nhúm','Nhúm be',...L.backdrop])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -725,9 +727,9 @@ function drawJob(){
   <fieldset><legend>Nhân viên thuê</legend><div id="auto"></div><div id="staff"></div><button type="button" class="plain" data-addstaff>Thêm người ngoài lịch</button></fieldset>
   <fieldset><legend>Ai đi chạy job</legend><p class="lbl">Bấm tên người có đi. Được thưởng ${Math.round(D.cfg.lead*100)}% lãi, trừ khi cả 3 cùng đi.</p><div class="pick three" id="pkDi"></div><input type="hidden" name="aiDi" value="${esc(j.aiDi||'')}">
     <label style="margin-top:12px">Ghi chú<textarea name="ghiChu" rows="2">${esc(j.ghiChu||'')}</textarea></label></fieldset>
-  <fieldset><legend>Xem lại rồi bấm Lưu</legend><p id="who" class="t"></p><div class="pre" id="pre"></div></fieldset>`, !isNew);
+  <fieldset><legend>Xem lại rồi bấm Lưu</legend><p id="who" class="t"></p><div class="pre" id="pre"></div></fieldset>`, !isNew && !LOCKDEL.includes(j.trangThai));
   $('#sheet .dh').insertAdjacentHTML('afterend', `<div class="steps">${['Khách','Lịch','Tiền','Chi phí','Xem lại'].map((t,k) => `<button type="button" data-step="${k}">${k+1}. ${t}</button>`).join('')}</div>`);
-  drawStaff(); drawPicks(); if (!isNew) lockFilled(); preview(); goStep(cur.step || 0);
+  drawStaff(); drawPicks(); if (!isNew && !pending(j)) lockFilled(); preview(); goStep(cur.step || 0);
 }
 const STEP_OF = [0,1,2,3,3,3,4]; // khách, lịch, tiền, chi phí, nhân viên, ai đi, xem lại
 function goStep(n, dir = 1){
@@ -744,6 +746,7 @@ const LEADS = ['An','Quý','Khánh/Hằng','An + Quý','An + Khánh/Hằng','Qu�
 const NAMES = () => [...(D.nv||[]).map(n => n.ten),'An','Quý','Khánh','Hằng'];
 const DONE = ['Đã hoàn thành','Đã đối soát'];
 const costsOpen = () => cur.i != null && DONE.includes(($('#sheet form').elements.trangThai||{}).value);
+const DEALNOTE = '<p class="hint lock">Job này chưa chốt nên sửa thoải mái. Điền đủ thông tin rồi đổi trạng thái thành Đã nhận job.</p>';
 const LOCKNOTE = '<p class="hint lock">Mục nào đã nhập thì đã khóa. Muốn sửa thì sửa trực tiếp trên sheet.</p>';
 function lockFilled(){
   const f = $('#sheet form').elements;
@@ -791,7 +794,7 @@ function preview(){
   const early = j.ngay && j.ngay < D.cfg.tuan1;
   $('#pre').innerHTML = `<dl class="flow">${row('Khách trả', c.khach)}${j.type==='pass' ? row('MEMOBOX giữ', -c.phi) : ''}${row('Tiền giấy', -c.giay)}${row('Nhân viên và chi phí khác', -(c.khach - c.phi - c.giay - c.lai) * (cancelled(j)?0:1))}${row('Lãi của job', c.lai, 'sum')}</dl>` +
     (early ? `<p class="hint">Ngày này nằm trước tuần đầu tiên (${d2(D.cfg.tuan1)}), nên job không vào bảng chia tiền.</p>` : '') +
-    (pending(j) ? '<p class="hint">Khách chưa cọc nên job này chưa vào tiền chia. Khi khách cọc, đổi trạng thái thành Đã đặt cọc.</p>' : '');
+    (pending(j) ? `<p class="hint">${j.type === 'pass' ? 'Job đang deal nên chưa vào tiền chia và chưa hiện cho nhân viên. Khi chốt, đổi trạng thái thành Đã nhận job.' : 'Khách chưa cọc nên job này chưa vào tiền chia. Khi khách cọc, đổi trạng thái thành Đã đặt cọc.'}</p>` : '');
 }
 const BUY_ITEMS = ['Giấy in','Bọc kính','Cài tóc','Kính'], BUY_OTHER = 'Khác, điền tay';
 function openBuy(i){
@@ -919,8 +922,8 @@ $('#sheet form').addEventListener('submit', e => { e.preventDefault(); formErr('
     const j = readJob();
     if (cur.step === 0 && !j.ten) return formErr('Nhập tên khách trước đã.');
     if (cur.step === 0 && !j.ngay) return formErr('Chọn ngày của job.');
-    if (cur.step === 0 && !j.trangThai) return formErr('Chọn trạng thái: khách đã cọc chưa?');
-    if (cur.step === 2 && !parse($('[name=khach]').value)) return formErr('Bấm chọn gói, hoặc nhập số tiền khách trả.');
+    if (cur.step === 0 && !j.trangThai) return formErr('Chọn trạng thái của job.');
+    if (cur.step === 2 && !parse($('[name=khach]').value) && !DEAL.includes($('[name=trangThai]').value)) return formErr('Bấm chọn gói, hoặc nhập số tiền khách trả.');
     return goStep(cur.step + 1);
   }
   cur.kind === 'job' ? submitJob() : submitBuy(); });
