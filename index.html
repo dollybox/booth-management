@@ -285,13 +285,13 @@ const EN = {
 'Đang chạy thử: lịch lấy từ app quản lý trên cùng máy này, chưa nối sheet thật.':'Test mode: the schedule comes from the manager app on this same device; not connected to the real sheet yet.',
 'Chưa có dữ liệu thử. Mở app quản lý trên máy này trước.':'No test data yet. Open the manager app on this device first.',
 'Vị trí này vừa có người đăng ký rồi.':'Someone has just signed up for this spot.','Không tìm thấy ca này.':'Shift not found.',
-'Lịch làm Dolly Box':'Dolly Box work schedule','Tên của bạn':'Your name','Chọn tên của bạn':'Choose your name','Chưa có danh sách, nhắn An thêm tên':'No name list yet; message An to add names',
+'Lịch làm Dolly Box':'Dolly Box work schedule','Tên của bạn':'Your name','Chọn tên của bạn':'Choose your name','Chưa có danh sách, nhắn Admin thêm tên':'No name list yet; message the admin to add names',
 'Chưa có giờ':'No time yet','Giờ nghỉ':'Break','Địa chỉ':'Address','Mở bản đồ':'Open map','Dặn dò':'Notes','Trống':'Open','(bạn)':'(you)','Đang tải lịch…':'Loading schedule…','Chưa có lịch.':'No schedule.',
 'Chọn tên của bạn ở trên để xem ca của mình.':'Choose your name above to see your shifts.','Ngày này không có ca.':'No shifts on this day.','Tháng này bạn chưa có ca nào sắp tới.':'You have no upcoming shifts this month.',
 'Tháng này không còn ca trống.':'No open shifts left this month.','Tháng này chưa có ca nào sắp tới.':'No upcoming shifts this month.','Chọn tên của bạn trước đã':'Choose your name first','Bạn đã có tên trong ca này rồi':'You are already on this shift',
-'Đã đăng ký':'Signed up','Đã đăng ký (lịch mẫu)':'Signed up (sample schedule)','Link này không còn dùng được. Xin An link mới.':'This link no longer works. Ask An for a new one.',
+'Đã đăng ký':'Signed up','Đã đăng ký (lịch mẫu)':'Signed up (sample schedule)','Link này không còn dùng được. Xin Admin link mới.':'This link no longer works. Ask An for a new one.',
 'CHƯA CHẮC ĐÃ ĐĂNG KÝ ĐƯỢC. Kiểm tra mạng rồi bấm Tải lại để xem.':'YOU MAY NOT BE SIGNED UP. Check the network, then tap Reload to see.','Không tải được lịch. Kiểm tra mạng rồi bấm Tải lại để xem.':'Could not load the schedule. Check the network, then tap Reload to see.',
-'Đăng ký rồi mà muốn đổi thì nhắn An.':'If you need to change after signing up, message An.'
+'Đăng ký rồi mà muốn đổi thì nhắn Admin.':'If you need to change after signing up, message the admin.'
 };
 const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const SLOT = {'Lead máy':'Lead (camera)','Nhân sự 2':'Staff 2','Nhân sự 3':'Staff 3'};
@@ -321,7 +321,7 @@ const PAT = [
  [/^Đã có job tên "(.*)"\. Thêm ngày hoặc địa điểm vào tên để phân biệt\.$/, (m) => `A job named "${m[1]}" already exists. Add the date or location to the name to tell them apart.`],
  [/^Xóa job "(.*)" và tiền công nhân viên của job này\?$/, (m) => `Delete job "${m[1]}" and its staff wages?`],
  [/^Xóa khoản mua "(.*)"\?$/, (m) => `Delete purchase "${m[1]}"?`],
- [/^(.+) đăng ký "(Lead máy|Nhân sự [23])" cho (.+), (CN|Thứ [2-7]) (\d\d\/\d\d)\?([\s\S]*)$/, (m) => `${m[1]}, sign up for "${SLOT[m[2]]}" on ${m[3]}, ${day(m[4])} ${m[5]}?` + m[6].replace(/\n\nLưu ý: hôm đó bạn đã có ca (.+), có thể bị trùng giờ\./, (_, x) => `\n\nNote: you already have a shift that day, ${x}; the times may overlap.`).replace(/\n\nĐăng ký rồi mà muốn đổi thì nhắn An\./, '\n\nIf you need to change after signing up, message An.')],
+ [/^(.+) đăng ký "(Lead máy|Nhân sự [23])" cho (.+), (CN|Thứ [2-7]) (\d\d\/\d\d)\?([\s\S]*)$/, (m) => `${m[1]}, sign up for "${SLOT[m[2]]}" on ${m[3]}, ${day(m[4])} ${m[5]}?` + m[6].replace(/\n\nLưu ý: hôm đó bạn đã có ca (.+), có thể bị trùng giờ\./, (_, x) => `\n\nNote: you already have a shift that day, ${x}; the times may overlap.`).replace(/\n\nĐăng ký rồi mà muốn đổi thì nhắn Admin\./, '\n\nIf you need to change after signing up, message the admin.')],
  [/^(.+?)(\d+(?:[.,]\d+)?) giờ × (.+)$/, (m) => `${m[1]}${m[2]} h × ${m[3]}`],
  [/^(.*?)Đi job: (.*)$/, (m) => `${m[1]}Lead: ${m[2]}`],
  [/^Chưa có tên(, .*)?$/, (m) => 'No name' + (m[1] || '')],
