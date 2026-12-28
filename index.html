@@ -72,6 +72,10 @@ nav button[aria-current]{background:var(--tint);color:var(--navy)}
 nav button[aria-current] svg{stroke-width:2.3}
 
 /* chia tiền */
+body[data-view=thang]{--navy:#6b4a10;--navy-2:#a47a22;--ink:#3a2908;--muted:#7a6a4c;--floor:#fbf5e4;--line:#eadfc2;--field:#a8987a;--tint:#f4e9c9;--lift:0 1px 2px rgba(58,41,8,.06),0 6px 18px -8px rgba(58,41,8,.16)}
+body[data-view=thang] header{border-bottom:3px solid var(--navy-2)}
+.mband{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--navy);color:#fff;font-weight:700;letter-spacing:.02em}
+.mband small{font-weight:500;opacity:.85;margin-left:auto}
 .seg{display:flex;gap:6px;margin-bottom:10px}.seg button{flex:1;min-height:44px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-weight:600;color:var(--navy)}.seg button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
 .week{display:flex;align-items:center;gap:8px;margin-bottom:16px}
 .week select{margin:0;flex:1;min-width:0;border:0;box-shadow:var(--lift);border-radius:10px;min-height:46px;padding:0 14px;font-weight:600}
@@ -237,7 +241,7 @@ const EN = {
 'Kết nối sheet thật':'Connect the real sheet','Đã nối với sheet':'Connected to the sheet',
 'Link phải bắt đầu bằng https://script.google.com và kết thúc bằng /exec.':'The link must start with https://script.google.com and end with /exec.',
 'Cả nhóm thực nhận':'Whole team receives','Mỗi người nhận':'Each person','Quỹ giấy in':'Paper fund','Để vào quỹ tuần này':'Added to the fund this week','Quỹ đang có':'Fund balance',
-'Tiền tuần này đi đâu':'Where this week\'s money goes','Để vào quỹ tháng này':'Added to the fund this month','Tiền tháng này đi đâu':'Where this month\'s money goes','Theo tuần':'By week','Theo tháng':'By month','Tuần trước':'Previous week','Tuần sau':'Next week','Tháng trước':'Previous month','Tháng sau':'Next month','Chọn tháng':'Choose month','Dolly nhận từ khách':'Dolly receives from clients','Trừ tiền giấy, vào quỹ':'Minus paper cost, into the fund','Trừ chi phí chạy job':'Minus job costs',
+'Tiền tuần này đi đâu':'Where this week\'s money goes','Để vào quỹ tháng này':'Added to the fund this month','Tiền tháng này đi đâu':'Where this month\'s money goes','BÁO CÁO THÁNG':'MONTHLY REPORT','cộng từ các tuần':'sum of the weeks','Theo tuần':'By week','Theo tháng':'By month','Tuần trước':'Previous week','Tuần sau':'Next week','Tháng trước':'Previous month','Tháng sau':'Next month','Chọn tháng':'Choose month','Dolly nhận từ khách':'Dolly receives from clients','Trừ tiền giấy, vào quỹ':'Minus paper cost, into the fund','Trừ chi phí chạy job':'Minus job costs',
 'Lãi các job':'Job profit','Trừ thưởng người đi job':'Minus lead bonuses','Trừ đồ mua thêm, lương ngoài job':'Minus extra purchases, wages outside jobs','Còn lại để chia':'Left to split',
 'Tuần trước':'Previous week','Tuần sau':'Next week','Chọn tuần':'Choose week','lãi':'profit','Cần kiểm tra':'Please check',
 'Đang mất mạng. Chưa lưu được gì cho tới khi có mạng lại.':'You are offline. Nothing can be saved until the connection is back.',
@@ -562,6 +566,7 @@ function render(){
     (live() ? '' : `<p class="note">Đang chạy thử: sheet giả lập, chỉ lưu trên máy này. <button data-conn>Kết nối sheet thật</button></p>`);
   const v = $('#view');
   if (!D){ v.innerHTML = `<p class="empty">${busy ? 'Đang tải từ sheet…' : 'Chưa có dữ liệu. Mở Kết nối để kiểm tra link và mã.'}</p>`; return; }
+  document.body.dataset.view = (tab === 'chia' && mode === 'thang') ? 'thang' : '';
   v.innerHTML = tab === 'chia' ? viewSplit() : tab === 'job' ? viewJobs() : tab === 'lich' ? viewLich() : viewBuys();
 }
 function problems(){
@@ -594,7 +599,7 @@ function viewSplit(){
   const f = (cls, name, tien, thuong, share) => `<div class="frame ${cls}"><b><i></i>${name} thực nhận</b><span class="big num">${vnd(tien)}</span><small>${thuong ? `Cổ phần ${pc(share)}, thêm ${vnd(thuong)} thưởng đi job` : `Cổ phần ${pc(share)}`}</small></div>`;
   const part = (cls, tien) => tien > 0 ? `<i class="${cls}" style="flex:${tien}"></i>` : '';
   const row = (a, b, cls='') => `<div class="${cls}"><dt>${a}</dt><dd class="num">${b}</dd></div>`;
-  return `<button class="primary go" data-newjob>Nhập job mới</button><div class="seg" role="tablist" aria-label="Xem theo"><button data-mode="tuan" aria-pressed="${!isM}">Theo tuần</button><button data-mode="thang" aria-pressed="${isM}">Theo tháng</button></div><div class="week"><button data-wk="-1" aria-label="${Per} trước" ${i ? '' : 'disabled'}>‹</button>
+  return `<button class="primary go" data-newjob>Nhập job mới</button>${isM ? `<div class="mband">📅 BÁO CÁO THÁNG<small>cộng từ các tuần</small></div>` : ''}<div class="seg" role="tablist" aria-label="Xem theo"><button data-mode="tuan" aria-pressed="${!isM}">Theo tuần</button><button data-mode="thang" aria-pressed="${isM}">Theo tháng</button></div><div class="week"><button data-wk="-1" aria-label="${Per} trước" ${i ? '' : 'disabled'}>‹</button>
     <select id="wkSel" aria-label="Chọn ${per}">${list.map((x,k) => `<option value="${k}" ${k===i?'selected':''}>${label(x)}${x.nhan||x.mua ? ' ●' : ''}</option>`).join('')}</select>
     <button data-wk="1" aria-label="${Per} sau" ${i < list.length-1 ? '' : 'disabled'}>›</button></div>
   <div class="split"><section class="strip" aria-label="Mỗi người nhận">
