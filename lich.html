@@ -150,7 +150,7 @@ const EN = {
 'Tên khách hoặc tên tiệc':'Client or event name','Ngày':'Date','Địa điểm':'Location','Số điện thoại':'Phone number','Nguồn khách':'Lead source','Trạng thái':'Status','Chưa chọn':'Not selected','Chọn trạng thái':'Choose status',
 'Nhân viên xem được phần này. Chưa biết thì để trống, điền sau cũng được.':'Staff can see this section. If you do not know yet, leave it blank and fill it in later.',
 'Bắt đầu':'Start','Kết thúc':'End','Nghỉ làm lễ từ':'Ceremony break from','Nghỉ đến':'Break until','Phông':'Backdrop','Sổ':'Scrapbook','Dặn nhân viên':'Note for staff',
-'Đã đóng':'Closed','Lead máy':'Lead (camera)','Nhân sự 2':'Staff 2','Nhân sự 3':'Staff 3','Chờ đăng ký':'Waiting for sign-up',
+'Đã đóng':'Closed','Đã hiểu':'Got it','Chờ admin xếp':'Waiting for admin','Lead máy':'Lead (camera)','Nhân sự 2':'Staff 2','Nhân sự 3':'Staff 3','Chờ đăng ký':'Waiting for sign-up',
 'Khách lấy gói nào':'Which package','Giờ phát sinh':'Extra hours','Khách trả tổng cộng':'Client pays in total','MEMOBOX giữ':'MEMOBOX keeps','MEMOBOX giữ (%), trống là':'MEMOBOX keeps (%), blank is',
 'Ai thu tiền khách':'Who collects the money','MEMOBOX thu':'MEMOBOX collects','DOLLY BOX thu':'DOLLY BOX collects','Đã thanh toán với MEMOBOX':'Already settled with MEMOBOX','Khách đã trả, gồm cọc':'Client paid, incl. deposit',
 'Số ảnh đã in':'Photos printed','Di chuyển':'Travel','Ăn uống':'Meals','Hoa hồng giới thiệu':'Referral commission','Chi phí khác':'Other costs',
@@ -397,7 +397,7 @@ function card(j, i){
   return `<article><div class="top"><div class="day">${j.ngay.slice(8)}<small>${thu(j.ngay)}</small></div><div><h3>${esc(j.ten)}</h3><div class="time">${l.bd ? esc(l.bd) + (l.kt ? ' – ' + esc(l.kt) : '') : 'Chưa có giờ'}</div></div></div>
   <dl>${row('Giờ nghỉ', l.nghiTu ? esc(l.nghiTu) + (l.nghiDen ? ' – ' + esc(l.nghiDen) : '') : '', 'rest')}${row('Phông', esc(l.phong) || 'Chưa có')}${row('Sổ', esc(l.so))}
   ${row('Địa chỉ', j.diaDiem ? `${esc(j.diaDiem)}<br><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.diaDiem)}">Mở bản đồ</a>` : '')}${row('Dặn dò', esc(l.note))}</dl>
-  <ul class="slots">${SLOTS.map(([k,t]) => `<li><span>${t}</span>${l[k] ? `<b class="${same(l[k],n)?'mine':''}">${esc(l[k])}${same(l[k],n)?' (bạn)':''}</b>` : j.ngay < today() ? '<b>Trống</b>' : !isOpen() ? '<b>Đã đóng</b>' : `<button class="act" data-i="${i}" data-k="${k}" ${busy?'disabled':''}>Đăng ký</button>`}</li>`).join('')}</ul></article>`;
+  <ul class="slots">${SLOTS.map(([k,t]) => `<li><span>${t}</span>${l[k] ? `<b class="${same(l[k],n)?'mine':''}">${esc(l[k])}${same(l[k],n)?' (bạn)':''}</b>` : j.ngay < today() ? '<b>Trống</b>' : !isOpen() ? '<b>Đã đóng</b>' : k === 'may' ? '<b>Chờ admin xếp</b>' : `<button class="act" data-i="${i}" data-k="${k}" ${busy?'disabled':''}>Đăng ký</button>`}</li>`).join('')}</ul></article>`;
 }
 function render(){
   $('#reload').disabled = busy;
@@ -413,13 +413,25 @@ function render(){
     + `<div class="title"><h2 id="listTop">${name}</h2>${sel ? '<button class="plain" data-allmonth>Xem cả tháng</button>' : ''}</div>`
     + (list.length ? list.map(([j,i]) => card(j,i)).join('') : `<p class="empty">${filter === 'mine' && !n ? 'Chọn tên của bạn ở trên để xem ca của mình.' : sel ? 'Ngày này không có ca.' : filter === 'mine' ? 'Tháng này bạn chưa có ca nào sắp tới.' : filter === 'free' ? 'Tháng này không còn ca trống.' : 'Tháng này chưa có ca nào sắp tới.'}</p>`);
 }
+function notice(text){ // hộp thông báo chỉ có 1 nút, dùng khi không cho đăng ký
+  const d = $('#ask'), y = $('[data-yes]', d), no = $('[data-no]', d), t0 = no.textContent;
+  $('#askText').textContent = text; y.hidden = true; no.textContent = store.get('dolly.lang') === 'en' ? 'Got it' : 'Đã hiểu'; d.showModal(); navigator.vibrate?.(60);
+  no.onclick = () => d.close(); d.onclose = () => { y.hidden = false; no.textContent = t0; };
+}
 async function register(i, k){
   const j = jobs[i], n = me();
   if (!isOpen()) return toast('Đã đóng đăng ký. Muốn đổi lịch thì nhắn An.');
   if (n.length < 2){ toast('Chọn tên của bạn trước đã'); $('#name').focus(); return; }
   if (SLOTS.some(([s]) => same(j.lich[s], n))) return toast('Bạn đã có tên trong ca này rồi');
-  const a = mins(j.lich.bd), b = mins(j.lich.kt);
-  const clash = jobs.find(x => x !== j && x.ngay === j.ngay && SLOTS.some(([s]) => same(x.lich[s], n)) && (a == null || b == null || !x.lich.bd || !x.lich.kt || (a < mins(x.lich.kt) && mins(x.lich.bd) < b)));
+  const span = l => { const s = mins(l.bd), e = mins(l.kt); return s == null || e == null ? null : [s, e <= s ? e + 1440 : e]; };
+  const mine = jobs.filter(x => x !== j && x.ngay === j.ngay && SLOTS.some(([s]) => same(x.lich[s], n))), A = span(j.lich);
+  const hard = A && mine.find(x => { const B = span(x.lich); return B && A[0] < B[1] && B[0] < A[1]; });
+  if (hard){
+    const en = store.get('dolly.lang') === 'en';
+    return notice(en ? `Cannot sign up: you already have "${hard.ten}" from ${hard.lich.bd} to ${hard.lich.kt} on the same day, which overlaps with this shift (${j.lich.bd} to ${j.lich.kt}).\n\nTo change, message An.`
+      : `Không đăng ký được: bạn đã có ca "${hard.ten}" từ ${hard.lich.bd} đến ${hard.lich.kt} cùng ngày, trùng giờ với ca này (${j.lich.bd} đến ${j.lich.kt}).\n\nMuốn đổi thì nhắn An.`);
+  }
+  const clash = mine.find(x => !A || !span(x.lich)); // chưa rõ giờ thì chỉ nhắc, không chặn
   $('#askText').textContent = `${n} đăng ký "${SLOTS.find(s => s[0]===k)[1]}" cho ${j.ten}, ${thu(j.ngay)} ${j.ngay.slice(8)}/${j.ngay.slice(5,7)}?` + (clash ? `\n\nLưu ý: hôm đó bạn đã có ca ${clash.ten}, có thể bị trùng giờ.` : '') + '\n\nĐăng ký rồi mà muốn đổi thì nhắn An.';
   const d = $('#ask'); d.showModal();
   const ok = await new Promise(r => { $('[data-yes]').onclick = () => { r(true); d.close(); }; $('[data-no]').onclick = () => d.close(); d.onclose = () => r(false); });

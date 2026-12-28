@@ -259,7 +259,7 @@ const EN = {
 'Tên khách hoặc tên tiệc':'Client or event name','Ngày':'Date','Địa điểm':'Location','Số điện thoại':'Phone number','Nguồn khách':'Lead source','Trạng thái':'Status','Chưa chọn':'Not selected','Chọn trạng thái':'Choose status',
 'Nhân viên xem được phần này. Chưa biết thì để trống, điền sau cũng được.':'Staff can see this section. If you do not know yet, leave it blank and fill it in later.',
 'Bắt đầu':'Start','Kết thúc':'End','Nghỉ làm lễ từ':'Ceremony break from','Nghỉ đến':'Break until','Phông':'Backdrop','Sổ':'Scrapbook','Dặn nhân viên':'Note for staff',
-'Mục nào đã nhập thì đã khóa. Muốn sửa thì sửa trực tiếp trên sheet.':'Anything already entered is locked. To change it, edit it directly in the sheet.','Chi phí và nhân viên thuê điền sau khi job xong. Lúc đó mở job, đổi trạng thái thành Đã hoàn thành.':'Costs and hired staff are filled in after the job is done. Then open the job and set the status to Completed.','Job xong thì đổi trạng thái thành Đã hoàn thành để điền chi phí.':'When the job is done, set the status to Completed to fill in costs.','Đang mở đăng ký':'Registration open','Đang đóng đăng ký':'Registration closed','Mở đến lúc':'Open until','Mở đăng ký':'Open registration','Đổi giờ đóng':'Change closing time','Đóng ngay':'Close now','+3 giờ':'+3 hours','+1 ngày':'+1 day','+3 ngày':'+3 days','Đóng lúc':'Closes at','Sau giờ đó nhân viên chỉ xem lịch, muốn đổi thì báo admin.':'After that, staff can only view the schedule. To change anything, tell the admin.','Nhân viên chỉ xem lịch, không đăng ký hay đổi được.':'Staff can only view the schedule, not sign up or change.','Chọn món':'Pick an item','Ghi rõ mua gì':'What exactly?','Khác, điền tay':'Other, type it in','Chắc chắn chưa? Xóa rồi không lấy lại được nha.':'Are you sure? Once deleted, it cannot be brought back.','Xóa luôn':'Delete for good','Dolly Box Quản Lý':'Dolly Box Manager','Lead máy':'Lead (camera)','Nhân sự 2':'Staff 2','Nhân sự 3':'Staff 3','Chờ đăng ký':'Waiting for sign-up',
+'Mục nào đã nhập thì đã khóa. Muốn sửa thì sửa trực tiếp trên sheet.':'Anything already entered is locked. To change it, edit it directly in the sheet.','Chi phí và nhân viên thuê điền sau khi job xong. Lúc đó mở job, đổi trạng thái thành Đã hoàn thành.':'Costs and hired staff are filled in after the job is done. Then open the job and set the status to Completed.','Job xong thì đổi trạng thái thành Đã hoàn thành để điền chi phí.':'When the job is done, set the status to Completed to fill in costs.','Đang mở đăng ký':'Registration open','Đang đóng đăng ký':'Registration closed','Mở đến lúc':'Open until','Mở đăng ký':'Open registration','Đổi giờ đóng':'Change closing time','Đóng ngay':'Close now','+3 giờ':'+3 hours','+1 ngày':'+1 day','+3 ngày':'+3 days','Đóng lúc':'Closes at','Sau giờ đó nhân viên chỉ xem lịch, muốn đổi thì báo admin.':'After that, staff can only view the schedule. To change anything, tell the admin.','Nhân viên chỉ xem lịch, không đăng ký hay đổi được.':'Staff can only view the schedule, not sign up or change.','Chọn món':'Pick an item','Ghi rõ mua gì':'What exactly?','Khác, điền tay':'Other, type it in','Chắc chắn chưa? Xóa rồi không lấy lại được nha.':'Are you sure? Once deleted, it cannot be brought back.','Xóa luôn':'Delete for good','Dolly Box Quản Lý':'Dolly Box Manager','Chưa xếp':'Not assigned','Lead máy':'Lead (camera)','Nhân sự 2':'Staff 2','Nhân sự 3':'Staff 3','Chờ đăng ký':'Waiting for sign-up',
 'Khách lấy gói nào':'Which package','Giờ phát sinh':'Extra hours','Khách trả tổng cộng':'Client pays in total','MEMOBOX giữ':'MEMOBOX keeps','MEMOBOX giữ (%), trống là':'MEMOBOX keeps (%), blank is',
 'Ai thu tiền khách':'Who collects the money','MEMOBOX thu':'MEMOBOX collects','DOLLY BOX thu':'DOLLY BOX collects','Đã thanh toán với MEMOBOX':'Already settled with MEMOBOX','Khách đã trả, gồm cọc':'Client paid, incl. deposit',
 'Số ảnh đã in':'Photos printed','Di chuyển':'Travel','Ăn uống':'Meals','Hoa hồng giới thiệu':'Referral commission','Chi phí khác':'Other costs',
@@ -437,6 +437,7 @@ function autoPay(j, D, oldTen){
   const gio = l.bd && l.kt ? Math.round(((m(l.kt) - m(l.bd) + 1440) % 1440) / 60 * 100) / 100 : 0;
   ['may','ns2','ns3'].forEach(k => {
     const n = lower(l[k]); if (!n || seen.includes(n)) return;
+    if (/[+\/]|cả 3/.test(n)) return; // nhiều người hoặc cổ đông cùng đi: không tính công
     const info = (D.nv||[]).find(x => lower(x.ten) === n), cur = had.find(s => lower(s.ten) === n);
     if ((OWNERS.includes(n) && !info) || (cur && !cur.auto)) return;
     seen.push(n);
@@ -695,7 +696,7 @@ function drawJob(){
     ${F('Bắt đầu','l_bd',l.bd||'','type="time"')}${F('Kết thúc','l_kt',l.kt||'','type="time"')}${F('Nghỉ làm lễ từ','l_nghiTu',l.nghiTu||'','type="time"')}${F('Nghỉ đến','l_nghiDen',l.nghiDen||'','type="time"')}
     ${F('Phông','l_phong',l.phong||j.backdrop||'','list="dlPhong" placeholder="Đỏ nhúm"')}<datalist id="dlPhong">${[...new Set(['Đỏ nhúm','Đỏ trơn','Hồng nhúm','Hồng trơn','Kem nhúm','Nhúm be',...L.backdrop])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     ${S('Sổ','l_so',['Có sổ','Không sổ'],l.so,'Chưa chọn')}
-    ${SLOTS.map(([k,t]) => S(t,'l_'+k,NAMES(),l[k]||'','Chờ đăng ký',k==='may'?'w':'')).join('')}
+    ${SLOTS.map(([k,t]) => k === 'may' ? S(t,'l_may',LEADS,l.may||'','Chưa xếp','w') : S(t,'l_'+k,NAMES(),l[k]||'','Chờ đăng ký')).join('')}
     <label class="w">Dặn nhân viên<textarea name="l_note" rows="3">${esc(l.note||'')}</textarea></label></div></fieldset>
   <fieldset><legend>Tiền khách trả</legend><div class="g">
     <div class="w"><p class="lbl">Khách lấy gói nào</p><div class="pick" id="pkGoi"></div><input type="hidden" name="goi" value="${esc(j.goi||'')}"></div>${F('Giờ phát sinh','gioPS',j.gioPS||'','type="number" min="0" step="0.5" inputmode="decimal"')}
@@ -722,6 +723,7 @@ function goStep(n, dir = 1){
   $('#sheet .df .primary').textContent = isNew && n < 4 ? 'Tiếp tục' : 'Lưu';
   refreshSteps(); formErr(''); $('#sheet .db').scrollTop = 0; preview();
 }
+const LEADS = ['An','Quý','Khánh/Hằng','An + Quý','An + Khánh/Hằng','Quý + Khánh/Hằng','Cả 3 người']; // Lead máy là cổ đông đi chạy, không phải nhân viên thuê
 const NAMES = () => [...(D.nv||[]).map(n => n.ten),'An','Quý','Khánh','Hằng'];
 const DONE = ['Đã hoàn thành','Đã đối soát'];
 const costsOpen = () => cur.i != null && DONE.includes(($('#sheet form').elements.trangThai||{}).value);
