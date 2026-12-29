@@ -146,6 +146,7 @@ dialog{padding:0;width:min(620px,100vw);max-width:100vw;max-height:100dvh}
 .g>.w{grid-column:1/-1}
 .g>label{display:flex;flex-direction:column;justify-content:flex-end}
 label{display:block;font-size:15px;font-weight:600;min-width:0}
+.tp{display:flex;align-items:center;gap:6px}.tp b{margin-top:6px}
 input,select,textarea{display:block;width:100%;min-height:52px;margin-top:6px;padding:8px 13px;border:1px solid var(--field);border-radius:10px;background:#fff;font-size:17px;font-weight:400}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--navy);box-shadow:0 0 0 1px var(--navy),0 0 0 4px rgba(217,174,99,.45)}
 ::placeholder{color:#76816f}
@@ -263,7 +264,7 @@ const EN = {
 'Ai đi chạy job':'Who went on the job','Xem lại rồi bấm Lưu':'Review, then tap Save','Loại job':'Job type',
 'Tên khách hoặc tên tiệc':'Client or event name','Ngày':'Date','Địa điểm':'Location','Số điện thoại':'Phone number','Nguồn khách':'Lead source','Trạng thái':'Status','Chưa chọn':'Not selected','Chọn trạng thái':'Choose status',
 'Nhân viên xem được phần này. Chưa biết thì để trống, điền sau cũng được.':'Staff can see this section. If you do not know yet, leave it blank and fill it in later.',
-'Bắt đầu':'Start','Kết thúc':'End','Nghỉ làm lễ từ':'Ceremony break from','Nghỉ đến':'Break until','Phông':'Backdrop','Sổ':'Scrapbook','Dặn nhân viên':'Note for staff',
+'Bắt đầu':'Start','Kết thúc':'End','Nghỉ làm lễ từ':'Ceremony break from','Nghỉ đến':'Break until','Phông':'Backdrop','Sổ':'Scrapbook','Lưu ý':'Note',
 'Mục nào đã nhập thì đã khóa. Muốn sửa thì sửa trực tiếp trên sheet.':'Anything already entered is locked. To change it, edit it directly in the sheet.','Chi phí và nhân viên thuê điền sau khi job xong. Lúc đó mở job, đổi trạng thái thành Đã hoàn thành.':'Costs and hired staff are filled in after the job is done. Then open the job and set the status to Completed.','Job xong thì đổi trạng thái thành Đã hoàn thành để điền chi phí.':'When the job is done, set the status to Completed to fill in costs.','Đang mở đăng ký':'Registration open','Đang đóng đăng ký':'Registration closed','Mở đến lúc':'Open until','Mở đăng ký':'Open registration','Đổi giờ đóng':'Change closing time','Đóng ngay':'Close now','+3 giờ':'+3 hours','+1 ngày':'+1 day','+3 ngày':'+3 days','Đóng lúc':'Closes at','Sau giờ đó nhân viên chỉ xem lịch, muốn đổi thì báo admin.':'After that, staff can only view the schedule. To change anything, tell the admin.','Nhân viên chỉ xem lịch, không đăng ký hay đổi được.':'Staff can only view the schedule, not sign up or change.','Chọn món':'Pick an item','Ghi rõ mua gì':'What exactly?','Khác, điền tay':'Other, type it in','Chắc chắn chưa? Xóa rồi không lấy lại được nha.':'Are you sure? Once deleted, it cannot be brought back.','Xóa luôn':'Delete for good','Dolly Box Quản Lý':'Dolly Box Manager','Chưa xếp':'Not assigned','Lead máy':'Lead (camera)','Nhân sự 2':'Staff 2','Nhân sự 3':'Staff 3','Chờ đăng ký':'Waiting for sign-up',
 'Khách lấy gói nào':'Which package','Giờ phát sinh':'Extra hours','Khách trả tổng cộng':'Client pays in total','MEMOBOX giữ':'MEMOBOX keeps','MEMOBOX giữ (%), trống là':'MEMOBOX keeps (%), blank is',
 'Ai thu tiền khách':'Who collects the money','MEMOBOX thu':'MEMOBOX collects','DOLLY BOX thu':'DOLLY BOX collects','Đã thanh toán với MEMOBOX':'Already settled with MEMOBOX','Khách đã trả, gồm cọc':'Client paid, incl. deposit',
@@ -407,6 +408,7 @@ const toIso = ms => new Date(ms).toISOString().slice(0,10);
 const cancelled = j => j.trangThai === 'Hủy job' || j.trangThai === 'Đã hủy';
 // Khách lẻ chỉ vào tiền chia khi đã cọc trở lên. Job MEMOBOX tính ngay khi nhận.
 const caH = l => { const m = t => t ? +t.slice(0,2)*60 + +t.slice(3) : null, a = m(l && l.bd), b = m(l && l.kt); if (a == null || b == null) return ''; const h = Math.round(((b - a + 1440) % 1440) / 6) / 10; return h ? String(h).replace('.', ',') + ' tiếng' : ''; };
+const stNext = (cur, list) => cur === 'Đã đối soát' ? [cur] : cur === 'Đã hoàn thành' ? list.filter(x => x === cur || x === 'Đã đối soát') : list; // đã hoàn thành / đối soát thì không đổi sang trạng thái khác (tránh hủy)
 const DEAL = ['Đang tư vấn', 'Chờ xác nhận'], LOCKDEL = ['Đã hoàn thành', 'Đã đối soát', 'Hủy job', 'Đã hủy'];
 const pending = j => j.type === 'le' ? ['', ...DEAL].includes(j.trangThai || '') : DEAL.includes(j.trangThai);
 const counted = j => !cancelled(j) && !pending(j);
@@ -531,7 +533,7 @@ async function reload(){
     return render();
   }
   busy = true; render();
-  try { D = await call({ action:'load' }); lastLoad = Date.now(); } catch (e) { err = 'Chưa tải được số mới. ' + e.message + (D ? ' Số đang hiện có thể đã cũ.' : ''); }
+  try { D = await call({ action:'load' }); lastLoad = Date.now(); try { store.set('dolly.cache', JSON.stringify(D)); } catch {} } catch (e) { err = 'Chưa tải được số mới. ' + e.message + (D ? ' Số đang hiện có thể đã cũ.' : ''); }
   busy = false; render();
 }
 
@@ -687,6 +689,10 @@ function viewBuys(){
 const opts = (list, val, blank) => (blank != null ? `<option value="">${blank}</option>` : '') +
   [...new Set([...list, ...(val ? [val] : [])])].map(o => `<option ${o===val?'selected':''}>${esc(o)}</option>`).join('');
 const money = v => v ? Math.round(v).toLocaleString('vi-VN') : '';
+const TP = (label, name, val) => { const [hh, mm] = /^\d{1,2}:\d{2}$/.test(val||'') ? val.split(':') : ['','']; const H = hh === '' ? '' : String(+hh).padStart(2,'0');
+  const hs = ['<option value="">--</option>', ...Array.from({length:24}, (_, i) => String(i).padStart(2,'0')).map(x => `<option ${x===H?'selected':''}>${x}</option>`)].join('');
+  const ms = [...new Set(['00','15','30','45', ...(mm ? [mm] : [])])].sort().map(x => `<option ${x===(mm||'00')?'selected':''}>${x}</option>`).join('');
+  return `<label>${label}<span class="tp"><select data-tp="${name}" data-p="h">${hs}</select><b>:</b><select data-tp="${name}" data-p="m">${ms}</select></span><input type="hidden" name="${name}" value="${esc(val||'')}"></label>`; }; // giờ chọn theo 24h, phút cách nhau 15
 const F = (label, name, val, attr='', cls='') => `<label class="${cls}">${label}<input name="${name}" value="${esc(val)}" ${attr}></label>`;
 const M = (label, name, val, cls='') => F(label, name, money(val), 'inputmode="numeric" data-money autocomplete="off"', cls);
 const S = (label, name, list, val, blank, cls='') => `<label class="${cls}">${label}<select name="${name}">${opts(list, val, blank)}</select></label>`;
@@ -711,13 +717,13 @@ function drawJob(){
   <fieldset><legend>Khách</legend><div class="g">
     ${F('Tên khách hoặc tên tiệc','ten',j.ten||'','','w')}${F('Ngày','ngay',j.ngay,'type="date"')}${F('Địa điểm','diaDiem',j.diaDiem||'')}
     ${pass ? '' : F('Số điện thoại','sdt',j.sdt||'','type="tel"') + S('Nguồn khách','nguon',L.nguon,j.nguon,'Chưa chọn')}
-    ${S('Trạng thái','trangThai',pass?L.ttPass:L.ttLe,j.trangThai || (pass?'Đã nhận job':''),pass?null:'Chọn trạng thái')}</div>${isNew ? '<p class="hint">Khách mới hỏi thì chọn Đang tư vấn, chỉ cần tên và ngày, các mục sau điền sau cũng được. Chi phí và nhân viên thuê điền khi job xong.</p>' : DONE.includes(j.trangThai) ? '' : '<p class="hint">Job xong thì đổi trạng thái thành Đã hoàn thành để điền chi phí.</p>'}</fieldset>
+    ${S('Trạng thái','trangThai',stNext(isNew ? '' : j.trangThai, pass?L.ttPass:L.ttLe),j.trangThai || (pass?'Đã nhận job':''),pass?null:'Chọn trạng thái')}</div>${isNew ? '<p class="hint">Khách mới hỏi thì chọn Đang tư vấn, chỉ cần tên và ngày, các mục sau điền sau cũng được. Chi phí và nhân viên thuê điền khi job xong.</p>' : DONE.includes(j.trangThai) ? '' : '<p class="hint">Job xong thì đổi trạng thái thành Đã hoàn thành để điền chi phí.</p>'}</fieldset>
   <fieldset><legend>Lịch làm</legend><p class="hint" style="margin:0 0 12px">Nhân viên xem được phần này. Chưa biết thì để trống, điền sau cũng được.</p><div class="g">
-    ${F('Bắt đầu','l_bd',l.bd||'','type="time"')}${F('Kết thúc','l_kt',l.kt||'','type="time"')}${F('Nghỉ làm lễ từ','l_nghiTu',l.nghiTu||'','type="time"')}${F('Nghỉ đến','l_nghiDen',l.nghiDen||'','type="time"')}
+    ${TP('Bắt đầu','l_bd',l.bd||'')}${TP('Kết thúc','l_kt',l.kt||'')}${TP('Nghỉ làm lễ từ','l_nghiTu',l.nghiTu||'')}${TP('Nghỉ đến','l_nghiDen',l.nghiDen||'')}
     ${F('Phông','l_phong',l.phong||j.backdrop||'','list="dlPhong" placeholder="Đỏ nhúm"')}<datalist id="dlPhong">${[...new Set(['Đỏ nhúm','Đỏ trơn','Hồng nhúm','Hồng trơn','Kem nhúm','Nhúm be',...L.backdrop])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     ${S('Sổ','l_so',['Có sổ','Không sổ'],l.so,'Chưa chọn')}
     ${SLOTS.map(([k,t]) => k === 'may' ? S(t,'l_may',LEADS,l.may||'','Chưa xếp','w') : S(t,'l_'+k,NAMES(),l[k]||'','Chờ đăng ký')).join('')}
-    <label class="w">Dặn nhân viên<textarea name="l_note" rows="3">${esc(l.note||'')}</textarea></label></div></fieldset>
+    <label class="w">Lưu ý<textarea name="l_note" rows="3">${esc(l.note||'')}</textarea></label></div></fieldset>
   <fieldset><legend>Tiền khách trả</legend><div class="g">
     <div class="w"><p class="lbl">Khách lấy gói nào</p><div class="pick" id="pkGoi"></div><input type="hidden" name="goi" value="${esc(j.goi||'')}"></div>${F('Giờ phát sinh','gioPS',j.gioPS||'','type="number" min="0" step="0.5" inputmode="decimal"')}
     ${M('Khách trả tổng cộng','khach',price,'w')}
@@ -744,7 +750,7 @@ function goStep(n, dir = 1){
   refreshSteps(); formErr(''); $('#sheet .db').scrollTop = 0; preview();
 }
 const LEADS = ['An','Quý','Khánh/Hằng','An + Quý','An + Khánh/Hằng','Quý + Khánh/Hằng','Cả 3 người']; // Lead máy là cổ đông đi chạy, không phải nhân viên thuê
-const NAMES = () => [...(D.nv||[]).map(n => n.ten),'An','Quý','Khánh','Hằng'];
+const NAMES = () => (D.nv||[]).map(n => n.ten); // chỉ nhân viên thuê; cổ đông đã nằm ở ô Lead máy
 const DONE = ['Đã hoàn thành','Đã đối soát'];
 const costsOpen = () => cur.i != null && DONE.includes(($('#sheet form').elements.trangThai||{}).value);
 const DEALNOTE = '<p class="hint lock">Job này chưa chốt nên sửa thoải mái. Điền đủ thông tin rồi đổi trạng thái thành Đã nhận job.</p>';
@@ -752,6 +758,7 @@ const LOCKNOTE = '<p class="hint lock">Mục nào đã nhập thì đã khóa. M
 function lockFilled(){
   const f = $('#sheet form').elements;
   $$('#sheet .db input, #sheet .db select, #sheet .db textarea').forEach(el => {
+    if (el.dataset.tp){ if (f[el.dataset.tp].value) el.disabled = true; return; }
     if (['hidden','radio'].includes(el.type) || el.name === 'trangThai' || 'sn' in el.dataset || 'st' in el.dataset) return;
     if (String(el.value).trim() !== '') el.disabled = true;
   });
@@ -946,6 +953,9 @@ const fresh = () => { if (live() && !document.hidden && !busy && !$('dialog[open
 document.addEventListener('visibilitychange', fresh);
 addEventListener('storage', e => { if (e.key === 'dolly.demo' && !live() && !$('dialog[open]')) reload(); }); // nhân viên đăng ký ở tab khác (chạy thử)
 addEventListener('online', () => { render(); fresh(); }); addEventListener('offline', render);
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.tp) return; const w = t.closest('.tp'), h = w.querySelector('[data-p=h]').value, m = w.querySelector('[data-p=m]').value;
+  t.closest('label').querySelector('input[type=hidden]').value = h ? h + ':' + m : ''; }, true);
+try { const c = JSON.parse(store.get('dolly.cache') || 'null'); if (c && conn.pin) { D = c; render(); } } catch {} // hiện ngay số lần trước, rồi tải số mới ở nền
 reload().then(() => { if (!conn.pin || /mã/i.test(err)) openConn(); });
 </script>
 </body>
